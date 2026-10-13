@@ -1,10 +1,12 @@
 {
-  // CoolQuote submission Worker (dev). Cloudflare reads this file when it deploys from GitHub.
+  // CoolQuote submission Worker. Cloudflare reads this file when it deploys from GitHub.
   "name": "coolquote-api",
   "main": "index.js",
   "compatibility_date": "2026-09-01",
-  // Only handle /api/* on the dev address. Everything else stays with the page Worker.
+  // Only handle /api/* addresses. Everything else on these sites is untouched.
   "routes": [
+    { "pattern": "www.certechservices.net/api/*", "zone_name": "certechservices.net" },
+    { "pattern": "certechservices.net/api/*", "zone_name": "certechservices.net" },
     { "pattern": "coolquote-dev.certechservices.net/api/*", "zone_name": "certechservices.net" }
   ],
   "workers_dev": false,
