@@ -1,10 +1,14 @@
-// CoolQuote submission Worker (dev)
+// CoolQuote submission Worker (live site + dev site)
 // Receives a CoolQuote at /api/submit and emails it to Certech with the photos attached.
 // Email goes only to the verified address below, so this Worker can't be used to email anyone else.
 
 const TO = 'certechhvac@gmail.com';
 const FROM = 'coolquote@certechservices.net';
-const ALLOWED_ORIGINS = ['https://coolquote-dev.certechservices.net'];
+const ALLOWED_ORIGINS = [
+  'https://www.certechservices.net',
+  'https://certechservices.net',
+  'https://coolquote-dev.certechservices.net'
+];
 const PHOTO_AREAS = { outdoor: 'Outdoor AC unit', indoor: 'Indoor equipment', attic: 'Attic' };
 const MAX_PHOTOS_PER_AREA = 5;
 const MAX_PHOTO_BYTES = 18 * 1024 * 1024; // total; Cloudflare's limit for verified addresses is 25 MiB per email
@@ -48,12 +52,15 @@ export default {
       attachments.push({ content: await value.arrayBuffer(), filename: `${area}-${counts[area]}.${ext}`, type, disposition: 'attachment' });
     }
 
+    const site = new URL(request.url).hostname;
+    const isDev = site.startsWith('coolquote-dev.');
     const photoLines = Object.entries(PHOTO_AREAS).map(([k, label]) => [label + ' photos', String(counts[k])]);
     if (skipped) photoLines.push(['Photos not attached (over the limit)', String(skipped)]);
     const rows = fields
       .filter(r => Array.isArray(r) && r.length === 2)
       .map(([label, value]) => [clean(label, 200), clean(value, 2000)])
-      .concat(photoLines);
+      .concat(photoLines)
+      .concat([['Submitted from', isDev ? site + ' (dev site — test)' : site]]);
 
     const text = `New CoolQuote from ${name}\n\n` + rows.map(([l, v]) => `${l}: ${v || '-'}`).join('\n') +
       `\n\nReply to this email to answer ${name} directly.`;
@@ -66,7 +73,7 @@ export default {
       <p style="color:#4B5D71;margin-top:16px">Photos are attached. Reply to this email to answer ${esc(name)} directly.</p>
     </div>`;
 
-    const message = { to: TO, from: { email: FROM, name: 'CoolQuote' }, subject: `New CoolQuote: ${name}`, text, html, attachments };
+    const message = { to: TO, from: { email: FROM, name: 'CoolQuote' }, subject: `${isDev ? '[TEST] ' : ''}New CoolQuote: ${name}`, text, html, attachments };
     if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) message.replyTo = email;
 
     try {
