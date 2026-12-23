@@ -32,10 +32,11 @@ export default {
     let data;
     try { data = JSON.parse(String(form.get('answers') || '')); } catch (e) { return reply(400, 'Answers were missing or unreadable'); }
     const name = clean(data.name, 120);
-    const email = clean(data.email, 200);
+    let email = clean(data.email, 200);
     const phone = clean(data.phone, 60);
     const fields = Array.isArray(data.fields) ? data.fields.slice(0, 60) : [];
     const isContact = data.kind === 'contact';
+    if (isContact && !email.includes('@')) email = ''; // optional there; the page sends "none given"
     if (isContact ? (!name || !phone) : (!name || !email || !phone)) return reply(400, isContact ? 'Name or phone missing' : 'Contact info or answers missing');
     if (!fields.length) return reply(400, 'Contact info or answers missing');
     const what = isContact ? 'website message' : 'CoolQuote';
