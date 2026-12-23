@@ -1,5 +1,6 @@
 // CoolQuote submission Worker (live site + dev site)
 // Receives a CoolQuote at /api/submit and emails it to Certech with the photos attached.
+// The homepage contact form uses the same address with kind: 'contact' (no photos, email optional).
 // Email goes only to the verified address below, so this Worker can't be used to email anyone else.
 
 const TO = 'certechhvac@gmail.com';
@@ -34,7 +35,10 @@ export default {
     const email = clean(data.email, 200);
     const phone = clean(data.phone, 60);
     const fields = Array.isArray(data.fields) ? data.fields.slice(0, 60) : [];
-    if (!name || !email || !phone || !fields.length) return reply(400, 'Contact info or answers missing');
+    const isContact = data.kind === 'contact';
+    if (isContact ? (!name || !phone) : (!name || !email || !phone)) return reply(400, isContact ? 'Name or phone missing' : 'Contact info or answers missing');
+    if (!fields.length) return reply(400, 'Contact info or answers missing');
+    const what = isContact ? 'website message' : 'CoolQuote';
 
     // Collect photos, with limits
     const attachments = [];
@@ -59,21 +63,22 @@ export default {
     const rows = fields
       .filter(r => Array.isArray(r) && r.length === 2)
       .map(([label, value]) => [clean(label, 200), clean(value, 2000)])
-      .concat(photoLines)
+      .concat(isContact ? [] : photoLines)
       .concat([['Submitted from', isDev ? site + ' (dev site — test)' : site]]);
 
-    const text = `New CoolQuote from ${name}\n\n` + rows.map(([l, v]) => `${l}: ${v || '-'}`).join('\n') +
-      `\n\nReply to this email to answer ${name} directly.`;
+    const howToReply = email ? `Reply to this email to answer ${name} directly.` : `No email given. Call or text ${phone}.`;
+    const text = `New ${what} from ${name}\n\n` + rows.map(([l, v]) => `${l}: ${v || '-'}`).join('\n') +
+      '\n\n' + howToReply;
     const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#16283D">
-      <h2 style="margin:0 0 4px">New CoolQuote</h2>
-      <p style="margin:0 0 16px;color:#4B5D71">${esc(name)} &middot; ${esc(phone)} &middot; ${esc(email)}</p>
+      <h2 style="margin:0 0 4px">New ${what}</h2>
+      <p style="margin:0 0 16px;color:#4B5D71">${esc(name)} &middot; ${esc(phone)}${email ? ' &middot; ' + esc(email) : ''}</p>
       <table cellpadding="8" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:640px">
         ${rows.map(([l, v], i) => `<tr style="background:${i % 2 ? '#fff' : '#F4F7FA'}"><td style="font-weight:bold;vertical-align:top;width:40%">${esc(l)}</td><td style="vertical-align:top;white-space:pre-wrap">${esc(v || '-')}</td></tr>`).join('')}
       </table>
-      <p style="color:#4B5D71;margin-top:16px">Photos are attached. Reply to this email to answer ${esc(name)} directly.</p>
+      <p style="color:#4B5D71;margin-top:16px">${isContact ? '' : 'Photos are attached. '}${esc(howToReply)}</p>
     </div>`;
 
-    const message = { to: TO, from: { email: FROM, name: 'CoolQuote' }, subject: `${isDev ? '[TEST] ' : ''}New CoolQuote: ${name}`, text, html, attachments };
+    const message = { to: TO, from: { email: FROM, name: isContact ? 'Certech Website' : 'CoolQuote' }, subject: `${isDev ? '[TEST] ' : ''}New ${what}: ${name}`, text, html, attachments };
     if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) message.replyTo = email;
 
     try {
